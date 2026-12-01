@@ -51,7 +51,7 @@ def test_proportionality_requires_preservation_and_containment():
     assert prop.points_earned==8
 
 def test_evidence_first_bonus_uses_selected_action_sequence():
-    d=perfect_decisions()
+    d=perfect_decisions(); d["F3"]["actions"]=[]  # Leave scoring headroom below the 40-point cap.
     preserve="Preserve logs and snapshot evidence before changes"
     contain="Block public access on S3 bucket"
     assert sum(x.points_earned for x in score_compliance(d,[preserve,contain])) > sum(x.points_earned for x in score_compliance(d,[contain,preserve]))

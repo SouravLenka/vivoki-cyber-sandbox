@@ -15,7 +15,7 @@ def test_evidence_linkage_uses_full_ten_point_scale():
     criteria=score_triage(perfect_decisions(),set(),[])
     linkage=next(x for x in criteria if x.criterion=="Evidence linkage")
     assert linkage.points_earned==10
-    assert linkage.points_possible==10
+    assert linkage.points_max==10
 
 def test_partial_evidence_linkage_is_proportional():
     d=perfect_decisions()

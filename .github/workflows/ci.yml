@@ -18,3 +18,10 @@ jobs:
       - run: cd frontend && npm install
       - run: cd frontend && npx tsc --noEmit
       - run: cd frontend && npm run build
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose config -q
+      - run: docker compose build

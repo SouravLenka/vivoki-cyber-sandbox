@@ -88,7 +88,7 @@ Open `http://localhost:3000`. Set backend `CORS_ORIGINS=http://localhost:3000` w
 
 ```bash
 cd backend
-pytest -q
+python -m pytest -q
 ```
 
 The tests cover high-scoring reference triage, the false-positive trap, harmful-action and premature-notification penalties, empty replies, AI-disabled operation, API attempt-token protection, ground-truth hiding, evidence validation, submitted-attempt locking and idempotent submission.

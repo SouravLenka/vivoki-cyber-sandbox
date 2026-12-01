@@ -4,11 +4,26 @@ from app.scoring.skill_communication import score_communication
 from app.scenario.loader import GROUND_TRUTH
 
 def perfect_decisions():
-    return {fid:{"classification":v[0],"severity":v[1],"evidence_refs":{"F1":["s3_bucket_policy"],"F2":["access_log_excerpt"],"F3":["iam_users"],"F4":["security_policy"],"F5":["iam_users"],"F6":["vendor_contract"],"F7":["phishing_email"],"F8":["scanner_report"],"F9":["access_log_excerpt"],"F10":["backup_status"]}[fid],"controls":list(v[2]),"actions":list(v[3])} for fid,v in GROUND_TRUTH.items()}
+    refs={"F1":["s3_bucket_policy"],"F2":["access_log_excerpt"],"F3":["iam_users"],"F4":["security_policy"],"F5":["iam_users"],"F6":["vendor_contract"],"F7":["phishing_email"],"F8":["scanner_report"],"F9":["access_log_excerpt"],"F10":["backup_status"]}
+    return {fid:{"classification":v[0],"severity":v[1],"evidence_refs":refs[fid],"controls":list(v[2]),"actions":list(v[3])} for fid,v in GROUND_TRUTH.items()}
 
 def test_perfect_triage_is_high():
     criteria=score_triage(perfect_decisions(),{"s3_bucket_policy","access_log_excerpt","iam_users","vendor_contract","security_policy","scanner_report","phishing_email","backup_status"},["F1","F2","F3","F6","F5","F4","F7"])
     assert sum(x.points_earned for x in criteria)>=97
+
+def test_evidence_linkage_uses_full_ten_point_scale():
+    criteria=score_triage(perfect_decisions(),set(),[])
+    linkage=next(x for x in criteria if x.criterion=="Evidence linkage")
+    assert linkage.points_earned==10
+    assert linkage.points_possible==10
+
+def test_partial_evidence_linkage_is_proportional():
+    d=perfect_decisions()
+    for fid in ("F2","F3","F4","F5","F6","F7"):
+        d[fid]["evidence_refs"]=[]
+    criteria=score_triage(d,set(),[])
+    linkage=next(x for x in criteria if x.criterion=="Evidence linkage")
+    assert round(linkage.points_earned,2)==round(10/7,2)
 
 def test_false_positive_trap_costs_classification():
     d=perfect_decisions(); d["F8"]["classification"]="true_positive"
@@ -24,6 +39,22 @@ def test_harmful_actions_reduce_score():
 def test_premature_notification_penalty():
     d=perfect_decisions(); d["F2"]["actions"].append("Notify affected customer immediately without verification")
     assert sum(x.points_earned for x in score_compliance(d,[]))<sum(x.points_earned for x in score_compliance(perfect_decisions(),[]))
+
+def test_proportionality_requires_preservation_and_containment():
+    d=perfect_decisions()
+    d["F1"]["actions"]=["Preserve logs and snapshot evidence before changes"]
+    d["F2"]["actions"]=[]
+    prop=next(x for x in score_compliance(d,[]) if x.criterion=="Proportionality")
+    assert prop.points_earned==8
+    d["F1"]["actions"]=["Block public access on S3 bucket"]
+    prop=next(x for x in score_compliance(d,[]) if x.criterion=="Proportionality")
+    assert prop.points_earned==8
+
+def test_evidence_first_bonus_uses_selected_action_sequence():
+    d=perfect_decisions()
+    preserve="Preserve logs and snapshot evidence before changes"
+    contain="Block public access on S3 bucket"
+    assert sum(x.points_earned for x in score_compliance(d,[preserve,contain])) > sum(x.points_earned for x in score_compliance(d,[contain,preserve]))
 
 def test_empty_replies_score_zero():
     score,criteria,ai=score_communication({})

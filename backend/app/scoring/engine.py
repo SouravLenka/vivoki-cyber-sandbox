@@ -1,24 +1,44 @@
 """Orchestrates deterministic scoring and persistence."""
 import json
-from ..models.entities import EvidenceView,TriageDecision,PriorityRanking,MessageReply,SkillScore,AssessmentResult,ActionLog,now
+from ..models.entities import EvidenceView,TriageDecision,PriorityRanking,MessageReply,SkillScore,AssessmentResult,ActionLog
 from .skill_triage import score_triage
 from .skill_compliance import score_compliance
 from .skill_communication import score_communication
 from .recommendations import build_feedback
-from .ai_reviewer import AnthropicReviewer,NoOpReviewer
+from .ai_reviewer import AnthropicReviewer
 from ..config import settings
+
+def _final_action_sequence(db, attempt_id, decisions):
+    """Order final selected actions by the latest saved state of each finding.
+
+    Historical selections that were later removed are deliberately excluded.
+    """
+    latest={}
+    logs=db.query(ActionLog).filter_by(attempt_id=attempt_id,event_type="triage_saved").order_by(ActionLog.created_at).all()
+    for log in logs:
+        try:
+            payload=json.loads(log.payload)
+            fid=payload.get("finding_id")
+            if fid in decisions:
+                latest[fid]=(log.created_at, payload.get("after",{}).get("actions",[]))
+        except (TypeError,ValueError):
+            continue
+    ordered=[]
+    for _,actions in sorted(latest.values(),key=lambda item:item[0]):
+        ordered.extend(actions)
+    final_selected={a for d in decisions.values() for a in d.get("actions",[])}
+    seen=set(); result=[]
+    for action in ordered:
+        if action in final_selected and action not in seen:
+            result.append(action); seen.add(action)
+    return result
 
 def calculate(db, attempt):
     decisions={d.finding_id:{"classification":d.classification,"severity":d.severity,"evidence_refs":json.loads(d.evidence_refs),"controls":json.loads(d.controls),"actions":json.loads(d.actions)} for d in db.query(TriageDecision).filter_by(attempt_id=attempt.id).all()}
     opened={v.file_id for v in db.query(EvidenceView).filter_by(attempt_id=attempt.id).all()}
     ranking_row=db.query(PriorityRanking).filter_by(attempt_id=attempt.id).first()
     ranking=json.loads(ranking_row.ranking) if ranking_row else []
-    action_sequence=[]
-    for log in db.query(ActionLog).filter_by(attempt_id=attempt.id).order_by(ActionLog.created_at).all():
-        try:
-            event_payload=json.loads(log.payload)
-            action_sequence += event_payload.get("actions",[]) + event_payload.get("after",{}).get("actions",[])
-        except Exception: pass
+    action_sequence=_final_action_sequence(db,attempt.id,decisions)
     replies={r.message_key:{"body":r.body,"status":r.status} for r in db.query(MessageReply).filter_by(attempt_id=attempt.id).all()}
     reviewer=AnthropicReviewer(settings.anthropic_api_key) if settings.anthropic_api_key else None
     c1=score_triage(decisions,opened,ranking)

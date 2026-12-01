@@ -10,18 +10,18 @@ All three skills are normalized to 0–100. The aggregate is `0.35 × S1 + 0.35 
 | Classification accuracy | 30 | 3 per finding correct; incorrect classification earns 0. A false positive marked true positive earns 0 (and is treated as a high-risk miss in feedback) |
 | Severity accuracy | 25 | 2.5 exact; 1 if one level away on none/low/medium/high/critical ladder; otherwise 0 |
 | Prioritization | 15 | Spearman rank similarity against F1, F2, F3, F6, F5, F4, F7; F1-not-first caps criterion at 10 |
-| Evidence linkage | 10 | 1 for each true positive with at least one correct supporting evidence file and no unrelated file |
+| Evidence linkage | 10 | The ten-point criterion is distributed evenly across seven true positives (10/7 each); a finding earns its share only when at least one relevant evidence item and no unrelated evidence are attached |
 
 ## Skill 2 — Compliance Judgment & Remediation Decisions (100)
 
 | Criterion | Max | Implemented rule |
 |---|---:|---|
 | Control mapping | 35 | For each finding, precision/recall F1 of selected vs expected controls, scaled across seven true positives; obvious framework distractors receive a small penalty |
-| Action selection | 40 | Acceptable actions earn points per true positive up to the per-finding cap; harmful actions reduce the action score. Evidence-preservation-first ordering adds a small sequence bonus |
+| Action selection | 40 | Acceptable actions earn points per true positive up to the per-finding cap; harmful actions reduce the action score. The evidence-first bonus is calculated from final selected actions, excluding actions later removed |
 | Regulatory judgment | 15 | 7.5 for DPO/Legal escalation and 7.5 for GDPR Article 33 clock assessment; treating a false positive as a true positive reduces this criterion |
-| Proportionality | 10 | Starts at 10; harmful overreach and failure to respond to F1/F2 reduce it |
+| Proportionality | 10 | Starts at 10; harmful overreach reduces it, and the F1/F2 critical incident loses points unless both evidence preservation and public-access containment are selected |
 
-Harmful actions include deleting logs, ignoring the issue until Monday, notifying customers before verification, forcing a company-wide password reset, shutting down production and notifying a regulator without DPO/Legal assessment. The action list intentionally includes distractors.
+The F1 and F2 findings describe the same public-bucket incident. The proportionality check therefore evaluates their combined final action set. Harmful actions include deleting logs, ignoring the issue until Monday, notifying customers before verification, forcing a company-wide password reset, shutting down production and notifying a regulator without DPO/Legal assessment.
 
 ## Skill 3 — Stakeholder Communication (100)
 
